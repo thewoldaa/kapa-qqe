@@ -1,6 +1,15 @@
 # Colab: subtitle + dubbing Indonesia otomatis, tanpa API key
 
-File: **`colab-subtitle-dub.ipynb`** (di folder ini).
+Ada **dua** notebook di folder ini:
+
+| Notebook | Isi |
+| --- | --- |
+| `colab-subtitle-dub.ipynb` | full: transcript + terjemahan Indonesia + dubbing lokal + video jadi |
+| `colab-transcript-srt.ipynb` | transcript saja: ambil transcript dari video/YouTube + rapikan SRT, tanpa dubbing/video |
+
+Yang di bawah ini menjelaskan notebook full; notebook transcript-only
+alur dan cara pakainya sama (isi `VIDEO_URL` → Run All → SRT terunduh
+langsung), hanya berhenti sampai `transcript.srt` + `subtitle-<gaya>.srt`.
 
 ## Pakai
 

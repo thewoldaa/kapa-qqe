@@ -43,8 +43,14 @@ akhir output. Token GoFile opsional lewat `GOFILE_TOKEN` di `.env`
 
 ## Versi Google Colab (tanpa GoFile — unduh langsung)
 
-Buka **`colab/colab-subtitle-dub.ipynb`** di Google Colab, isi `VIDEO_URL`,
-lalu Run All: transkrip + terjemahan Indonesia + dubbing lokal (Piper)
-berjalan otomatis di Colab tanpa API key. Hasilnya diunduh **langsung**
-dari Colab (`files.download`) ke komputermu — tanpa upload GoFile,
-karena Colab memang menyediakan unduhan langsung. Detail: `colab/README-COLAB.md`.
+Ada **dua** notebook Colab di folder `colab/`:
+
+| Notebook | Isi |
+| --- | --- |
+| `colab-subtitle-dub.ipynb` | full: transcript + terjemahan Indonesia + dubbing lokal + video jadi |
+| `colab-transcript-srt.ipynb` | transcript saja: ambil transcript + rapikan SRT (tanpa dubbing/video) |
+
+Keduanya: isi `VIDEO_URL` (atau upload file), Run All, lalu hasil **diunduh
+langsung** dari Colab (`files.download`) — tanpa upload GoFile, karena
+Colab memang menyediakan unduhan langsung. Tanpa API key di mana pun.
+Detail: `colab/README-COLAB.md`.
