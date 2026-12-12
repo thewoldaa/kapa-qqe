@@ -15,7 +15,11 @@ langsung), hanya berhenti sampai `transcript.srt` + `subtitle-<gaya>.srt`.
 Notebook transcript juga punya **mode multi-file** (`MULTI_FILE=True` di
 sel parameter): upload banyak video sekaligus, semuanya ditranskrip
 **satu-satu berurutan**, masing-masing ke foldernya sendiri
-(`/content/<JOB_ID>/<slug-video>/`) supaya tidak saling menimpa. Pengiriman
+(`/content/<JOB_ID>/<slug-video>/`) supaya tidak saling menimpa.
+Caranya ada dua: (a) di dialog upload tahan **Ctrl+klik** untuk memilih
+banyak file sekaligus, atau (b) upload lewat panel Files Colab lalu
+biarkan `SCAN_CONTENT=True` memindai semua video di `/content`.
+Kalau yang diterima hanya 1 file, notebook mencetak peringatan. Pengiriman
 hasilnya mengikuti jumlah file: **1 file dikirim biasa** (SRT langsung
 terunduh), **lebih dari 1 file dibungkus jadi satu ZIP**
 (`<JOB_ID>-subtitle-all.zip`, folder per video di dalamnya) dan terunduh
