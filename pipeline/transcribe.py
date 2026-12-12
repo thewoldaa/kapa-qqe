@@ -62,17 +62,39 @@ def main() -> int:
     except ImportError:
         return _whisperx_fallback(a, wav, out)
 
-    # VPS tanpa GPU: WHISPER_DEVICE=cpu WHISPER_COMPUTE=int8 (aman di RAM 8GB)
-    model = WhisperModel(os.environ.get("WHISPER_MODEL", a.model),
-                         device=os.environ.get("WHISPER_DEVICE", "auto"),
-                         compute_type=os.environ.get("WHISPER_COMPUTE", "auto"))
-    segs, lang = model.transcribe(str(wav), language=a.lang, word_timestamps=True, vad_filter=True)
-    segments = []
-    for i, s in enumerate(segs):
-        words = [{"word": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3)}
-                 for w in (s.words or []) if w.word.strip()]
-        segments.append({"id": i + 1, "start": round(s.start, 3), "end": round(s.end, 3),
-                         "text": s.text.strip(), "words": words})
+    # Muat audio via soundfile (bypass PyAV: versi lama di Colab tidak kenal
+    # parameter baru faster-whisper). Device: env WHISPER_DEVICE bila diset,
+    # selain itu coba CUDA dulu lalu fallback CPU (GPU Colab kadang gagal
+    # "libcublas.so.12 not found" — restart tidak memperbaikinya).
+    import soundfile as sf
+    audio_data, _sr = sf.read(str(wav), dtype="float32")
+    if getattr(audio_data, "ndim", 1) > 1:
+        audio_data = audio_data.mean(axis=1)
+    forced = os.environ.get("WHISPER_DEVICE")
+    candidates = [(forced, os.environ.get("WHISPER_COMPUTE", "auto"))] if forced else \
+        [("cuda", "float16"), ("cpu", "int8")]
+    segments = None
+    lang = None
+    last_err = None
+    for device, compute in candidates:
+        try:
+            model = WhisperModel(os.environ.get("WHISPER_MODEL", a.model),
+                                 device=device, compute_type=compute)
+            segs, info = model.transcribe(audio_data, language=a.lang, word_timestamps=True, vad_filter=True)
+            raw = list(segs)  # error CUDA muncul saat encode (iterasi), bukan di panggilan
+            lang = getattr(info, "language", None)
+            segments = []
+            for i, s in enumerate(raw):
+                words = [{"word": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3)}
+                         for w in (s.words or []) if w.word.strip()]
+                segments.append({"id": i + 1, "start": round(s.start, 3), "end": round(s.end, 3),
+                                 "text": s.text.strip(), "words": words})
+            break
+        except RuntimeError as e:
+            last_err = e
+            print(f"device {device} gagal ({e}); fallback berikutnya", file=sys.stderr)
+    if segments is None:
+        raise RuntimeError(f"Whisper gagal di semua device: {last_err}")
     (out / "words.json").write_text(json.dumps({"language": lang, "segments": segments}, indent=2), encoding="utf8")
     slim = [{k: s[k] for k in ("id", "start", "end", "text")} for s in segments]
     (out / "segments.json").write_text(json.dumps(slim, indent=2), encoding="utf8")

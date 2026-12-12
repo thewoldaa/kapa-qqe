@@ -6,6 +6,7 @@ Ada **dua** notebook di folder ini:
 | --- | --- |
 | `colab-subtitle-dub.ipynb` | full: transcript + terjemahan Indonesia + dubbing lokal + video jadi |
 | `colab-transcript-srt.ipynb` | transcript saja: ambil transcript dari video/YouTube + rapikan SRT, tanpa dubbing/video |
+| `colab-multi-edit-zip.ipynb` | multi-file + transcript + terjemahan + editing ganti subtitle layar (blur band + subtitle baru) → semua hasil 1 ZIP |
 
 Yang di bawah ini menjelaskan notebook full; notebook transcript-only
 alur dan cara pakainya sama (isi `VIDEO_URL` → Run All → SRT terunduh

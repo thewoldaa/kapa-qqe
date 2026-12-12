@@ -99,6 +99,14 @@ const visit = (node) => {
     return;
   }
 
+  // Segment objects carry their own start/end/text PLUS a words[] array:
+  // descend into the word timings instead of treating the whole segment
+  // as one giant "word" (bug: lines came out as entire sentences).
+  if (Array.isArray(node.words) && node.words.length > 0) {
+    node.words.forEach(visit);
+    return;
+  }
+
   if (
     typeof node.start === "number" &&
     typeof node.end === "number" &&

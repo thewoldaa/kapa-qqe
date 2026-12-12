@@ -49,6 +49,7 @@ Ada **dua** notebook Colab di folder `colab/`:
 | --- | --- |
 | `colab-subtitle-dub.ipynb` | full: transcript + terjemahan Indonesia + dubbing lokal + video jadi |
 | `colab-transcript-srt.ipynb` | transcript saja: ambil transcript + rapikan SRT (tanpa dubbing/video) |
+| `colab-multi-edit-zip.ipynb` | multi-file + transcript + editing ganti subtitle layar (blur + subtitle baru gaya subtitle-studio) → 1 ZIP |
 
 Keduanya: isi `VIDEO_URL` (atau upload file), Run All, lalu hasil **diunduh
 langsung** dari Colab (`files.download`) — tanpa upload GoFile, karena
