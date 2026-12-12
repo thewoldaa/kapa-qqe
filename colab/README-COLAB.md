@@ -14,7 +14,10 @@ langsung), hanya berhenti sampai `transcript.srt` + `subtitle-<gaya>.srt`.
 Notebook transcript juga punya **mode multi-file** (`MULTI_FILE=True` di
 sel parameter): upload banyak video sekaligus, semuanya ditranskrip
 **satu-satu berurutan**, masing-masing ke foldernya sendiri
-(`/content/<JOB_ID>/<slug-video>/`) supaya tidak saling menimpa.
+(`/content/<JOB_ID>/<slug-video>/`) supaya tidak saling menimpa. Di akhir,
+semua hasil dibungkus jadi **satu ZIP** (`<JOB_ID>-subtitle-all.zip`,
+folder per video di dalamnya) dan terunduh **sekali jalan** — tidak ada
+unduhan satu-satu yang berulang.
 
 ## Pakai
 
