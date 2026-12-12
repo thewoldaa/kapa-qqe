@@ -11,6 +11,11 @@ Yang di bawah ini menjelaskan notebook full; notebook transcript-only
 alur dan cara pakainya sama (isi `VIDEO_URL` → Run All → SRT terunduh
 langsung), hanya berhenti sampai `transcript.srt` + `subtitle-<gaya>.srt`.
 
+Notebook transcript juga punya **mode multi-file** (`MULTI_FILE=True` di
+sel parameter): upload banyak video sekaligus, semuanya ditranskrip
+**satu-satu berurutan**, masing-masing ke foldernya sendiri
+(`/content/<JOB_ID>/<slug-video>/`) supaya tidak saling menimpa.
+
 ## Pakai
 
 1. Buka [colab.research.google.com](https://colab.research.google.com) → File → Upload → pilih `colab-subtitle-dub.ipynb` (atau salin ke Google Drive lalu buka).
