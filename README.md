@@ -1,7 +1,7 @@
 # kapa-qqe — khusus ambil subtitle
 
 Paket ramping satu tujuan: dari link YouTube (atau file) menjadi **subtitle
-SRT yang rapi**. Tidak ada Remotion, dubbing, VPS, atau upload di paket ini.
+SRT yang rapi**. Tidak ada Remotion, dubbing, atau VPS di paket ini.
 
 ## Pasang (sekali)
 
@@ -19,6 +19,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe ambil-subtitle.py "<url-youtube>" --style=roblox
 .\.venv\Scripts\python.exe ambil-subtitle.py "<url-youtube>" --style=pop --lang=id
 .\.venv\Scripts\python.exe ambil-subtitle.py .\video.mp4 --id=kerjaanku
+
+# Multi-file: banyak URL/file sekaligus, diproses satu-satu ke foldernya sendiri.
+# 1 file -> hasil biasa; lebih dari 1 file -> 1 ZIP gabungan + 1 link GoFile.
+.\.venv\Scripts\python.exe ambil-subtitle.py "<url-pertama>" "<url-kedua>" .\video-lain.mp4 --style=roblox
 ```
 
 ## Hasil (satu folder)
@@ -36,14 +40,15 @@ Alur di dalamnya: unduh kualitas terbaik via yt-dlp (tanpa re-encode) →
 transcribe kata-per-kata faster-whisper → SRT. Bahasa sumber auto-detect
 kecuali diisi lewat `--lang`.
 
-Setelah terkumpul, subtitle **dikirim via link GoFile** (satu ZIP berisi
-`transcript.srt` + `<id>.srt` + caption/segments) dan link-nya dicetak di
-akhir output. Token GoFile opsional lewat `GOFILE_TOKEN` di `.env`
+Setelah terkumpul, subtitle **dikirim via link GoFile** dan link-nya dicetak di
+akhir output: 1 file = ZIP berisi SRT file itu; lebih dari 1 file = satu
+ZIP gabungan (`subtitle-all.zip`, folder per video) dengan satu link.
+Token GoFile opsional lewat `GOFILE_TOKEN` di `.env`
 (tanpa token = guest). Matikan pengiriman dengan `--no-upload`.
 
 ## Versi Google Colab (tanpa GoFile — unduh langsung)
 
-Ada **dua** notebook Colab di folder `colab/`:
+Ada **tiga** notebook Colab di folder `colab/`:
 
 | Notebook | Isi |
 | --- | --- |
