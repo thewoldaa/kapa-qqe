@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+subtitle-hasil/
+work/
+inbox/
+public/
+out/
+*.mp4
+*.wav
