@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""ambil-subtitle — khusus mengambil subtitle/transkrip dari video YouTube/file.
+"""ambil-subtitle — khusus mengambil subtitle/transkrip dari YouTube/file.
 
-  python ambil-subtitle.py "<url-youtube>" [--id=nama] [--lang=id] [--style=roblox|pop]
-  python ambil-subtitle.py ./video.mp4 --id=kerjaanku
+  python ambil-subtitle.py "<url>" [url/file lain ...] [--lang=id] [--style=roblox|pop]
+  python ambil-subtitle.py ./video1.mp4 ./video2.mp4
 
-Alur: unduh kualitas terbaik (yt-dlp, tanpa re-encode) -> transcribe kata-demi-kata
-(faster-whisper) -> SRT rapi + caption terkelompok format saat ini (roblox/pop).
+Satu file atau banyak file sekaligus: semuanya diproses satu-satu
+(folder hasil per video, anti bentrok). Pengiriman hasil mengikuti jumlah:
+  - 1 file  -> SRT biasa di subtitle-hasil/<id>/ (+ link GoFile per file itu)
+  - >1 file -> semua dibungkus 1 ZIP subtitle-hasil/subtitle-all.zip (+ 1 link GoFile)
 
-Semua hasil dikumpulkan di SATU folder: subtitle-hasil/<id>/
-  transcript.srt   SRT per segmen transkrip asli (standar, bernomor)
-  <id>.srt         SRT caption terkelompok gaya roblox/pop (siap pakai dubbing)
-  segments.json    segmen + timing
-  words.json       word timestamps lengkap
+Alur per file: unduh kualitas terbaik (yt-dlp, tanpa re-encode) -> transcribe
+kata-demi-kata (faster-whisper) -> SRT rapi + caption gaya roblox/pop.
 """
 import argparse, io, json, os, shutil, subprocess, sys, urllib.request, uuid, zipfile
 from pathlib import Path
@@ -71,12 +70,56 @@ def run(cmd):
     print("+", " ".join(str(c) for c in cmd), flush=True)
     r = subprocess.run([str(c) for c in cmd], cwd=ROOT)
     if r.returncode != 0:
-        raise SystemExit(f"gagal (exit {r.returncode}): {cmd[0]}")
+        raise RuntimeError(f"perintah gagal (exit {r.returncode}): {cmd[0]}")
+
+def process_one(src: str, job_id, lang, model, style, out_dir: Path):
+    """Satu file: unduh -> transcribe -> grouping -> kumpulkan. Return (job, dest) atau lempar exception."""
+    dl = [PY, "pipeline/download.py", src]
+    if job_id:
+        dl.append(f"--id={job_id}")
+    r = subprocess.run([str(c) for c in dl], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"unduhan gagal untuk {src}")
+    info = json.loads(r.stdout.strip().splitlines()[-1])
+    job, source = info["id"], Path(info["source"])
+    print(f"sumber: {source} (id={job})")
+
+    work_rel = f"work/{job}/orig"
+    tr = [PY, "pipeline/transcribe.py", str(source.relative_to(ROOT)),
+          f"--out={work_rel}", f"--model={model}"]
+    if lang:
+        tr.append(f"--lang={lang}")
+    run(tr)
+
+    cap_dir = ROOT / "public" / "captions"
+    cap_dir.mkdir(parents=True, exist_ok=True)
+    run(["node", "scripts/group-words.mjs", f"{work_rel}/words.json",
+         f"public/captions/{job}.json", f"--style={style}"])
+
+    dest = out_dir / job
+    dest.mkdir(parents=True, exist_ok=True)
+    work = ROOT / work_rel
+    shutil.copy2(work / "transcript.srt", dest / "transcript.srt")
+    write_grouped_srt(cap_dir / f"{job}.json", dest / f"{job}.srt")
+    for name in ("segments.json", "words.json"):
+        if (work / name).exists():
+            shutil.copy2(work / name, dest / name)
+    shutil.copy2(cap_dir / f"{job}.json", dest / f"{job}.captions.json")
+    print(f"  selesai: {dest}")
+    return job, dest
+
+def zip_files(items, zip_path: Path):
+    """items: list (arcname, path). Tulis satu ZIP, return daftar arcname."""
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for arc, p in items:
+            if Path(p).exists():
+                zf.write(p, arc)
+    return zipfile.ZipFile(zip_path).namelist()
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Ambil subtitle/transkrip SRT dari YouTube/file.")
-    ap.add_argument("url_or_file")
-    ap.add_argument("--id", dest="job_id")
+    ap = argparse.ArgumentParser(description="Ambil subtitle/transkrip SRT dari YouTube/file (multi-file didukung).")
+    ap.add_argument("inputs", nargs="+", help="satu atau banyak URL YouTube / file video")
+    ap.add_argument("--id", dest="job_id", help="nama job (hanya untuk tepat 1 input)")
     ap.add_argument("--lang", help="bahasa sumber: id, en, ... (kosong = auto-detect)")
     ap.add_argument("--model", default="large-v3", help="model Whisper (default large-v3)")
     ap.add_argument("--style", choices=["roblox", "pop"], default="roblox",
@@ -85,55 +128,67 @@ def main() -> int:
     ap.add_argument("--no-upload", action="store_true",
                     help="jangan upload ke GoFile (default: subtitle dikirim via link GoFile)")
     a = ap.parse_args()
+    if len(a.inputs) > 1 and a.job_id:
+        ap.error("--id hanya boleh dipakai untuk tepat 1 input")
 
-    dl = [PY, "pipeline/download.py", a.url_or_file]
-    if a.job_id:
-        dl.append(f"--id={a.job_id}")
-    r = subprocess.run([str(c) for c in dl], cwd=ROOT, capture_output=True, text=True)
-    if r.returncode != 0:
-        print(r.stdout[-2000:], r.stderr[-2000:], file=sys.stderr)
+    out_dir = ROOT / a.out_dir
+    ok, failed = [], []
+    for i, src in enumerate(a.inputs, start=1):
+        print(f"\n[{i}/{len(a.inputs)}] {src}")
+        try:
+            job, dest = process_one(src, a.job_id if len(a.inputs) == 1 else None,
+                                    a.lang, a.model, a.style, out_dir)
+            ok.append((job, dest))
+        except Exception as e:
+            failed.append((src, str(e)))
+            print(f"  GAGAL: {e} (lanjut ke berikutnya)", file=sys.stderr)
+
+    if not ok:
+        print(f"\nSemua gagal ({len(failed)} input).", file=sys.stderr)
         return 1
-    info = json.loads(r.stdout.strip().splitlines()[-1])
-    job, source = info["id"], Path(info["source"])
-    print(f"sumber: {source} (id={job})")
-
-    work = ROOT / "work" / job / "orig"
-    tr = [PY, "pipeline/transcribe.py", str(source.relative_to(ROOT)),
-          f"--out=work/{job}/orig", f"--model={a.model}"]
-    if a.lang:
-        tr.append(f"--lang={a.lang}")
-    run(tr)
-
-    cap_dir = ROOT / "public" / "captions"
-    cap_dir.mkdir(parents=True, exist_ok=True)
-    run(["node", "scripts/group-words.mjs", f"work/{job}/orig/words.json",
-         f"public/captions/{job}.json", f"--style={a.style}"])
-
-    dest = ROOT / a.out_dir / job
-    dest.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(work / "transcript.srt", dest / "transcript.srt")
-    write_grouped_srt(cap_dir / f"{job}.json", dest / f"{job}.srt")
-    for name in ("segments.json", "words.json"):
-        if (work / name).exists():
-            shutil.copy2(work / name, dest / name)
-    shutil.copy2(cap_dir / f"{job}.json", dest / f"{job}.captions.json")
-    print(f"\nSELESAI. Subtitle terkumpul di: {dest}")
-    print(f"  {dest / 'transcript.srt'}  (transkrip asli per segmen)")
-    print(f"  {dest / (job + '.srt')}  (caption terkelompok gaya {a.style})")
 
     if not a.no_upload:
         load_env()
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        try:
+            if len(ok) == 1:
+                job, dest = ok[0]
+                buf_items = []
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for name in ("transcript.srt", f"{job}.srt", f"{job}.captions.json", "segments.json"):
+                        if (dest / name).exists():
+                            zf.write(dest / name, name)
+                link = upload_gofile(buf.getvalue(), f"subtitle-{job}.zip")
+                (dest / "gofile-link.txt").write_text(link + "\n", encoding="utf8")
+                print(f"LINK GOFILE (subtitle): {link}")
+            else:
+                items = []
+                for job, dest in ok:
+                    for name in ("transcript.srt", f"{job}.srt", f"{job}.captions.json", "segments.json"):
+                        if (dest / name).exists():
+                            items.append((f"{job}/{name}", dest / name))
+                combined = out_dir / "subtitle-all.zip"
+                names = zip_files(items, combined)
+                print(f"ZIP gabungan ({len(ok)} video): {names}")
+                link = upload_gofile(combined.read_bytes(), "subtitle-all.zip")
+                (out_dir / "gofile-link.txt").write_text(link + "\n", encoding="utf8")
+                print(f"LINK GOFILE (semua subtitle): {link}")
+        except Exception as e:
+            print(f"PERINGATAN: upload GoFile gagal ({e}). File tetap ada di {out_dir}", file=sys.stderr)
+    elif len(ok) > 1:
+        items = []
+        for job, dest in ok:
             for name in ("transcript.srt", f"{job}.srt", f"{job}.captions.json", "segments.json"):
                 if (dest / name).exists():
-                    z.write(dest / name, name)
-        try:
-            link = upload_gofile(buf.getvalue(), f"subtitle-{job}.zip")
-            (dest / "gofile-link.txt").write_text(link + "\n", encoding="utf8")
-            print(f"LINK GOFILE (subtitle): {link}")
-        except Exception as e:  # file lokal tetap aman; link bisa dicoba lagi manual
-            print(f"PERINGATAN: upload GoFile gagal ({e}). File tetap ada di {dest}", file=sys.stderr)
+                    items.append((f"{job}/{name}", dest / name))
+        combined = out_dir / "subtitle-all.zip"
+        print(f"ZIP gabungan dibuat lokal: {zip_files(items, combined)}")
+
+    print(f"\nSELESAI: {len(ok)}/{len(a.inputs)} berhasil. Hasil di {out_dir}")
+    for job, dest in ok:
+        print(f"  {dest}")
+    if failed:
+        print("gagal:", [f[0] for f in failed])
     return 0
 
 if __name__ == "__main__":
